@@ -112,7 +112,11 @@ def cmd_client(args: argparse.Namespace) -> int:
     host = args.host or "127.0.0.1"
     port = args.port or int(spec.transport.get("port") or 5020)
     print(f"发送 -> {to_hex(request)}")
-    sock = socket.create_connection((host, port), timeout=3)
+    try:
+        sock = socket.create_connection((host, port), timeout=3)
+    except OSError as exc:
+        print(f"连接 {host}:{port} 失败: {exc}（模拟器没启动？）", file=sys.stderr)
+        return 1
     sock.sendall(request)
     splitter = FrameSplitter(spec)
     buf = bytearray()
