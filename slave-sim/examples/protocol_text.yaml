@@ -1,0 +1,30 @@
+# 示例协议：文本行指令（AT 风格），演示「非二进制帧」也能模拟
+# 一帧 = 1 字节命令 + 数据 + \r\n，无校验
+name: 文本指令仪表
+transport:
+  type: udp
+  host: 0.0.0.0
+  port: 5030
+frame:
+  delimiter: "0D 0A"
+  command:
+    offset: 0
+    size: 1
+  checksum:
+    type: none
+  max_frame: 256
+commands:
+  - code: 0x52        # 'R' = READ
+    name: 读测量值
+    request:
+      fields: []
+    response:
+      fields:
+        - { name: value, type: ascii, length: 6 }
+  - code: 0x49        # 'I' = ID
+    name: 读设备型号
+    request:
+      fields: []
+    response:
+      fields:
+        - { name: model, type: ascii, length: 8 }

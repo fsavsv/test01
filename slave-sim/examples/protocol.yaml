@@ -1,0 +1,72 @@
+# 示例协议：AA55 帧 + Modbus 风格 CRC16，用于演示模拟器能力
+# 帧结构: AA 55 | 地址(1B) | 长度(2B, 大端, 长度域之后的字节数) | 命令字(1B) | 数据 | CRC16(小端)
+name: 温控下位机
+transport:
+  type: tcp
+  host: 0.0.0.0
+  port: 5020
+frame:
+  header: "AA 55"
+  address:
+    offset: 2
+    size: 1
+  length:
+    offset: 3
+    size: 2
+    endian: big
+    includes: after_length
+    relative_to: frame_start
+  command:
+    offset: 5
+    size: 1
+    endian: big
+  checksum:
+    type: crc16_modbus
+    covers: header_to_end
+  max_frame: 512
+  strict_checksum: false
+unknown_command:
+  action: error
+  error_code: 1
+  code_mask: 0x80
+commands:
+  - code: 0x03
+    name: 读保持寄存器
+    request:
+      fields:
+        - { name: start, type: u16, endian: big }
+        - { name: count, type: u16, endian: big }
+    response:
+      fields:
+        - { name: start, type: u16, endian: big }
+        - { name: count, type: u16, endian: big }
+        - { name: data, type: bytes, length_expr: "count * 2" }
+  - code: 0x06
+    name: 写单个寄存器
+    request:
+      fields:
+        - { name: reg, type: u16, endian: big }
+        - { name: value, type: i16, endian: big }
+    response:
+      fields:
+        - { name: reg, type: u16, endian: big }
+        - { name: value, type: i16, endian: big }
+  - code: 0x10
+    name: 写多个寄存器
+    request:
+      fields:
+        - { name: start, type: u16, endian: big }
+        - { name: count, type: u16, endian: big }
+        - { name: data, type: bytes, length_expr: "count * 2" }
+    response:
+      fields:
+        - { name: start, type: u16, endian: big }
+        - { name: count, type: u16, endian: big }
+  - code: 0x01
+    name: 心跳/状态查询
+    request:
+      fields: []
+    response:
+      fields:
+        - { name: status, type: u8 }
+        - { name: ts, type: u32, endian: big }

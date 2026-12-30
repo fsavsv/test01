@@ -1,0 +1,40 @@
+# 应答配置：改完保存即热加载，不需要重启模拟器。
+#
+# 取值写法：
+#   常量             count: 4
+#   回显请求字段      start: "$echo(start)"
+#   生成数组          data: "$repeat(count*2, 0x11)"
+#   递增数组          data: "$ramp(count, 0, 1)"
+#   计数器 / 时间戳   seq: "$counter"    ts: "$now"
+#   随机数            r: "$random(0, 100)"
+#   直接给数据域字节   raw: "01 02 00 0A"
+#   不应答 / 延迟     drop: true         delay_ms: 200
+
+default:
+  delay_ms: 0
+  values: {}
+
+commands:
+  "0x03":
+    # 读寄存器：按请求条数返回，默认全部 0x11
+    values:
+      start: "$echo(start)"
+      count: "$echo(count)"
+      data: "$repeat(count*2, 0x11)"
+
+  "0x06":
+    # 写单寄存器：原样回显，便于上位机确认
+    values:
+      reg: "$echo(reg)"
+      value: "$echo(value)"
+
+  "0x10":
+    values:
+      start: "$echo(start)"
+      count: "$echo(count)"
+    delay_ms: 20
+
+  "0x01":
+    values:
+      status: 0
+      ts: "$now"

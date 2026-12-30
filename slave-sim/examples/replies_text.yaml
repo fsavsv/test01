@@ -1,0 +1,12 @@
+# 文本指令仪表的应答配置
+default:
+  delay_ms: 0
+  values: {}
+
+commands:
+  "0x52":
+    values:
+      value: " 23.5"      # 6 字节定长，左补空格
+  "0x49":
+    values:
+      model: "TEMP-01"    # 8 字节定长
