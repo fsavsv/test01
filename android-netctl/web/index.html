@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ADB 网络试验台</title>
+<style>
+  :root{
+    --bg:#0c1015; --panel:#141a22; --panel-2:#1a222c; --line:#242f3d;
+    --text:#e6edf5; --dim:#8b9bb0; --accent:#38e0b0; --accent-dim:#1c6f5c;
+    --warn:#ffb020; --bad:#ff5d5d; --good:#48d68a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 20% -10%, #16222e 0%, var(--bg) 60%);
+    color:var(--text); font:14px/1.6 "SF Mono",ui-monospace,Menlo,Consolas,"PingFang SC","Microsoft YaHei",monospace;
+    min-height:100vh;
+  }
+  header{
+    display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+    padding:16px 24px; border-bottom:1px solid var(--line);
+    background:rgba(12,16,21,.85); backdrop-filter:blur(8px); position:sticky; top:0; z-index:9;
+  }
+  h1{font-size:16px; margin:0; letter-spacing:.5px; font-weight:600}
+  h1 span{color:var(--accent)}
+  .spacer{flex:1}
+  select,button,input{font-family:inherit}
+  select{
+    background:var(--panel-2); color:var(--text); border:1px solid var(--line);
+    border-radius:8px; padding:7px 10px; min-width:220px; outline:none;
+  }
+  button{
+    background:var(--panel-2); color:var(--text); border:1px solid var(--line);
+    border-radius:8px; padding:7px 14px; cursor:pointer; transition:.15s;
+  }
+  button:hover{border-color:var(--accent-dim); color:var(--accent)}
+  button:disabled{opacity:.4; cursor:not-allowed}
+  button.primary{background:linear-gradient(180deg,#2fd6a7,#1fae87); color:#04150f; border:0; font-weight:600}
+  button.primary:hover{filter:brightness(1.1); color:#04150f}
+  button.danger:hover{border-color:var(--bad); color:var(--bad)}
+
+  .badge{
+    display:inline-flex; align-items:center; gap:6px; font-size:12px;
+    padding:4px 10px; border-radius:999px; border:1px solid var(--line); color:var(--dim);
+  }
+  .badge b{color:var(--text); font-weight:600}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+  .dot.on{background:var(--good); box-shadow:0 0 8px var(--good)}
+  .dot.off{background:var(--bad)}
+  .dot.mid{background:var(--warn)}
+
+  main{
+    display:grid; gap:16px; padding:20px 24px 40px;
+    grid-template-columns:minmax(430px,1.15fr) minmax(340px,1fr);
+    align-items:start; max-width:1460px; margin:0 auto;
+  }
+  .card{
+    background:linear-gradient(180deg,var(--panel) 0%,#111720 100%);
+    border:1px solid var(--line); border-radius:14px; padding:18px 20px;
+    box-shadow:0 18px 40px -30px #000;
+  }
+  .card h2{
+    font-size:13px; margin:0 0 4px; color:var(--dim); font-weight:600;
+    letter-spacing:2px; text-transform:uppercase;
+  }
+  .card .sub{font-size:12px; color:var(--dim); margin:0 0 16px}
+  .full{grid-column:1/-1}
+
+  .presets{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px}
+  .presets button{
+    padding:6px 12px; font-size:13px; border-radius:999px;
+  }
+  .presets button.active{
+    border-color:var(--accent); color:var(--accent); background:rgba(56,224,176,.08);
+  }
+
+  .slider-row{margin:14px 0}
+  .slider-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px}
+  .slider-head label{font-size:13px; color:var(--text)}
+  .slider-head .val{font-size:13px; color:var(--accent); font-variant-numeric:tabular-nums}
+  .slider-head .val small{color:var(--dim); margin-left:2px; font-size:11px}
+  input[type=range]{
+    -webkit-appearance:none; width:100%; height:4px; border-radius:2px; outline:none;
+    background:linear-gradient(90deg,var(--accent) var(--p,0%), #22303e var(--p,0%));
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:15px;height:15px;border-radius:50%;
+    background:#eafff8; border:3px solid var(--accent); cursor:pointer; margin-top:-1px;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:13px;height:13px;border-radius:50%;background:#eafff8;border:3px solid var(--accent);cursor:pointer;
+  }
+
+  .actions{display:flex; gap:10px; margin-top:20px; flex-wrap:wrap}
+  .hint{font-size:12px; color:var(--dim); margin-top:12px; line-height:1.7}
+
+  .row{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:12px 0; border-bottom:1px dashed var(--line);
+  }
+  .row:last-child{border-bottom:0}
+  .row .label{font-size:13px}
+  .row .label small{display:block; color:var(--dim); font-size:11px; margin-top:2px}
+  .seg{display:flex; background:#0e141b; border:1px solid var(--line); border-radius:9px; padding:3px; gap:2px}
+  .seg button{
+    border:0; background:transparent; padding:5px 12px; border-radius:6px;
+    font-size:12px; color:var(--dim);
+  }
+  .seg button:hover{color:var(--text)}
+  .seg button.on{background:var(--panel-2); color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent-dim)}
+  .seg button.on.bad{color:var(--bad); box-shadow:inset 0 0 0 1px #7a2b2b}
+
+  .probe-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .probe-item{
+    background:#0e141b; border:1px solid var(--line); border-radius:10px; padding:10px 12px;
+  }
+  .probe-item .k{font-size:11px; color:var(--dim)}
+  .probe-item .v{font-size:18px; margin-top:2px; font-variant-numeric:tabular-nums}
+  .probe-item .v small{font-size:11px; color:var(--dim); margin-left:3px}
+
+  .kv{display:grid; grid-template-columns:78px 1fr; gap:6px 10px; font-size:12px; margin-top:14px}
+  .kv .k{color:var(--dim)}
+  .kv .v{color:var(--text); word-break:break-all}
+
+  .log{
+    background:#080c11; border:1px solid var(--line); border-radius:10px;
+    height:210px; overflow:auto; padding:10px 12px; font-size:12px; line-height:1.75;
+  }
+  .log .ln{display:flex; gap:8px; white-space:pre-wrap; word-break:break-all}
+  .log .t{color:#4d5c6e; flex:0 0 auto}
+  .log .c{color:#9fb2c7}
+  .log .rc{flex:0 0 auto}
+  .log .ok{color:var(--good)} .log .er{color:var(--bad)}
+  .log .out{color:#5f7186}
+
+  #toast{
+    position:fixed; left:50%; bottom:28px; transform:translate(-50%,20px);
+    background:#16202b; border:1px solid var(--line); color:var(--text);
+    padding:10px 18px; border-radius:10px; font-size:13px; opacity:0;
+    transition:.25s; pointer-events:none; max-width:70vw; z-index:99;
+  }
+  #toast.show{opacity:1; transform:translate(-50%,0)}
+  #toast.err{border-color:#7a2b2b; color:#ffb4b4}
+  #toast.ok{border-color:var(--accent-dim); color:#b7ffe9}
+
+  .empty{padding:24px; text-align:center; color:var(--dim); font-size:13px}
+  @media(max-width:960px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ADB <span>网络试验台</span></h1>
+  <span class="badge" id="modeBadge"><i class="dot"></i><b>检测中</b></span>
+  <div class="spacer"></div>
+  <select id="deviceSel"></select>
+  <button id="btnRefresh">刷新</button>
+</header>
+
+<main>
+  <section class="card">
+    <h2>网络强度</h2>
+    <p class="sub" id="strengthSub">调节延迟 / 抖动 / 丢包 / 带宽，实时作用到设备</p>
+
+    <div class="presets" id="presets">
+      <button data-p="full">满速</button>
+      <button data-p="great">优秀</button>
+      <button data-p="good">良好</button>
+      <button data-p="ok">一般</button>
+      <button data-p="bad">较差</button>
+      <button data-p="awful">极差</button>
+    </div>
+
+    <div class="slider-row">
+      <div class="slider-head"><label for="delay">延迟 Latency</label>
+        <span class="val"><b id="delayV">0</b><small>ms</small></span></div>
+      <input type="range" id="delay" min="0" max="2000" step="10" value="0">
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><label for="jitter">抖动 Jitter</label>
+        <span class="val"><b id="jitterV">0</b><small>ms</small></span></div>
+      <input type="range" id="jitter" min="0" max="500" step="5" value="0">
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><label for="loss">丢包 Loss</label>
+        <span class="val"><b id="lossV">0</b><small>%</small></span></div>
+      <input type="range" id="loss" min="0" max="50" step="0.5" value="0">
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><label for="kbps">带宽 Bandwidth</label>
+        <span class="val"><b id="kbpsV">不限速</b><small></small></span></div>
+      <input type="range" id="kbps" min="0" max="200" step="1" value="0">
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="btnApply">应用设置</button>
+      <button id="btnResetStrength">还原网速</button>
+    </div>
+    <p class="hint" id="capHint"></p>
+  </section>
+
+  <section class="card">
+    <h2>连接与外网</h2>
+    <p class="sub">一键控制设备能不能上网、走什么网</p>
+
+    <div class="row">
+      <div class="label">外网访问<small>阻断后只能访问局域网，公网全部失败</small></div>
+      <div class="seg" id="segExternal">
+        <button data-v="allow">放行</button>
+        <button data-v="block" class="bad">阻断</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="label">Wi-Fi</div>
+      <div class="seg" id="segWifi">
+        <button data-v="1">开</button>
+        <button data-v="0">关</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="label">移动数据</div>
+      <div class="seg" id="segData">
+        <button data-v="1">开</button>
+        <button data-v="0">关</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="label">飞行模式</div>
+      <div class="seg" id="segAir">
+        <button data-v="1">开</button>
+        <button data-v="0">关</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="danger" id="btnResetAll">一键恢复全部</button>
+      <button id="btnProbe">连通性探测</button>
+    </div>
+
+    <div class="probe-grid" style="margin-top:14px">
+      <div class="probe-item"><div class="k">网关延迟</div>
+        <div class="v" id="pGw">—</div></div>
+      <div class="probe-item"><div class="k">公网延迟</div>
+        <div class="v" id="pPub">—</div></div>
+    </div>
+
+    <div class="kv" id="kv"></div>
+  </section>
+
+  <section class="card full">
+    <h2>执行日志</h2>
+    <p class="sub">每一条真实下发到设备的命令与返回</p>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const PRESETS = {
+  full:  {delay:0,    jitter:0,   loss:0,  kbps:0},
+  great: {delay:20,   jitter:5,   loss:0,  kbps:51200},
+  good:  {delay:60,   jitter:10,  loss:1,  kbps:20480},
+  ok:    {delay:150,  jitter:20,  loss:3,  kbps:8192},
+  bad:   {delay:400,  jitter:60,  loss:8,  kbps:1536},
+  awful: {delay:1000, jitter:150, loss:20, kbps:256},
+};
+
+const $ = (id) => document.getElementById(id);
+const S = {status:null, serial:null, busy:false, dirty:false};
+
+function toast(msg, kind=''){
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'show ' + kind;
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>{ el.className = kind; }, 3200);
+}
+
+async function api(path, body){
+  const opt = body === undefined ? {} : {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+  };
+  const res = await fetch(path, opt);
+  return res.json();
+}
+
+/* ---------------- 渲染 ---------------- */
+
+function setSlider(id, val){
+  const el = $(id);
+  el.value = val;
+  paint(el);
+}
+
+function paint(el){
+  const p = (el.value - el.min) / (el.max - el.min) * 100;
+  el.style.setProperty('--p', p + '%');
+}
+
+function readForm(){
+  return {
+    delay: +$('delay').value,
+    jitter: +$('jitter').value,
+    loss: +$('loss').value,
+    kbps: $('kbps').value > 0 ? +$('kbps').value * 1024 : 0,
+  };
+}
+
+function syncLabels(){
+  $('delayV').textContent = $('delay').value;
+  $('jitterV').textContent = $('jitter').value;
+  $('lossV').textContent = $('loss').value;
+  const b = +$('kbps').value;
+  $('kbpsV').textContent = b === 0 ? '不限速' : b + ' Mbps';
+  markPreset();
+}
+
+function markPreset(){
+  const cur = readForm();
+  let hit = null;
+  for(const [k,p] of Object.entries(PRESETS)){
+    if(cur.delay===p.delay && cur.jitter===p.jitter && cur.loss===p.loss && cur.kbps===p.kbps){ hit = k; break; }
+  }
+  document.querySelectorAll('#presets button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.p === hit);
+  });
+}
+
+function seg(el, value){
+  el.querySelectorAll('button').forEach(b=>{
+    b.classList.toggle('on', b.dataset.v === String(value));
+  });
+}
+
+function render(st){
+  S.status = st;
+  const devs = (st.devices || []).filter(d=>d.state === 'device');
+  const sel = $('deviceSel');
+  if(devs.length === 0){
+    sel.innerHTML = '<option>无在线设备</option>';
+    $('modeBadge').innerHTML = '<i class="dot off"></i><b>未连接设备</b>';
+    $('kv').innerHTML = '<div class="k">提示</div><div class="v">连接手机并开启 USB 调试，然后点右上角刷新</div>';
+    $('capHint').textContent = st.error || '';
+    return;
+  }
+  const cur = st.selected || devs[0].serial;
+  const sig = devs.map(d=>d.serial).join('|');
+  if(sel.dataset.sig !== sig){
+    sel.dataset.sig = sig;
+    sel.innerHTML = devs.map(d=>`<option value="${d.serial}">${d.model || d.serial} · ${d.serial}</option>`).join('');
+  }
+  if(sel.value !== cur) sel.value = cur;
+  S.serial = cur;
+
+  const rooted = !!st.rooted;
+  $('modeBadge').innerHTML = rooted
+    ? '<i class="dot on"></i><b>Root 模式 · tc/netem 精确整形</b>'
+    : '<i class="dot mid"></i><b>普通模式 · 代理限速降级</b>';
+
+  if(st.error && st.error !== S.lastError){
+    toast(st.error, 'err');
+  }
+  S.lastError = st.error || '';
+
+  const info = st.info || {};
+  const blk = st.block || {};
+  const radio = st.radio || {};
+  const applied = st.applied;
+  const blocked = !!(blk.root_blocked || blk.proxy_blocked);
+
+  seg($('segExternal'), blocked ? 'block' : 'allow');
+  seg($('segWifi'), radio.wifi === true ? '1' : radio.wifi === false ? '0' : '');
+  seg($('segData'), radio.data === true ? '1' : radio.data === false ? '0' : '');
+  seg($('segAir'),  radio.airplane === true ? '1' : radio.airplane === false ? '0' : '');
+
+  const tcText = (st.tc || []).map(t=>t.text).join('\n') || '（无 root，未使用 tc）';
+  $('kv').innerHTML = `
+    <div class="k">机型</div><div class="v">${info.brand || ''} ${info.model || ''} · Android ${info.android || '?'}</div>
+    <div class="k">接口</div><div class="v">${(st.ifaces||[]).join(', ') || '—'}</div>
+    <div class="k">tc 状态</div><div class="v" style="white-space:pre-wrap">${esc(tcText)}</div>
+    <div class="k">系统代理</div><div class="v">${blk.proxy || '未设置'}</div>
+    <div class="k">生效配置</div><div class="v">${applied
+      ? `${applied.mode === 'root' ? 'tc' : '代理'} · 延迟 ${applied.delay}ms · 抖动 ${applied.jitter}ms · 丢包 ${applied.loss}% · ${applied.kbps ? (applied.kbps/1024)+'Mbps' : '不限速'}`
+      : '未设置'}</div>`;
+
+  if(applied && !S.busy && !S.dirty){
+    setSlider('delay', applied.delay);
+    setSlider('jitter', applied.jitter);
+    setSlider('loss', applied.loss);
+    setSlider('kbps', applied.kbps ? Math.round(applied.kbps/1024) : 0);
+    syncLabels();
+  }
+
+  $('capHint').innerHTML = rooted
+    ? '当前为 Root 模式：使用 <b>tc htb + netem</b> 对出口流量整形，延迟/丢包作用于全机流量（TCP 握手与上行方向）。'
+    : '当前无 root：只能通过本地代理降级模拟（仅覆盖走系统 HTTP 代理的 App），精确整形与全量阻断需 root。已自动设置 adb reverse + 全局 http_proxy。';
+
+  renderLog(st.log);
+}
+
+function renderLog(log){
+  if(!log) return;
+  const sig = log.slice(-60).map(x=>x.t+x.cmd+x.rc).join('|');
+  if(sig === S.logSig) return;
+  S.logSig = sig;
+  const box = $('log');
+  box.innerHTML = log.slice(-60).map(x=>{
+    const cls = x.rc === 0 ? 'ok' : 'er';
+    const rc = x.rc === 0 ? '✓' : '✗';
+    return `<div class="ln"><span class="t">${x.t}</span>`
+      + `<span class="rc ${cls}">${rc}</span>`
+      + `<span class="c">${esc(x.cmd)}</span>`
+      + (x.out ? `<span class="out">→ ${esc(x.out).slice(0,300)}</span>` : '')
+      + `</div>`;
+  }).join('') || '<div class="ln"><span class="t">—</span><span class="c">暂无日志</span></div>';
+  box.scrollTop = box.scrollHeight;
+}
+
+function esc(s){
+  return String(s ?? '').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+/* ---------------- 交互 ---------------- */
+
+async function refresh(){
+  try{
+    const st = await api('/api/status');
+    render(st);
+  }catch(e){
+    toast('无法连接本地服务：' + e.message, 'err');
+  }
+}
+
+async function act(fn, okMsg, clearDirty){
+  if(S.busy) return;
+  S.busy = true;
+  document.querySelectorAll('button').forEach(b=>b.disabled = true);
+  try{
+    const res = await fn();
+    if(res && res.status) render(res.status);
+    if(res && res.ok === false) toast(res.error || '操作失败', 'err');
+    else{
+      if(clearDirty) S.dirty = false;
+      if(okMsg) toast(res && res.note ? okMsg + '（' + res.note + '）' : okMsg, 'ok');
+    }
+  }catch(e){
+    toast('请求失败：' + e.message, 'err');
+  }finally{
+    S.busy = false;
+    document.querySelectorAll('button').forEach(b=>b.disabled = false);
+  }
+}
+
+document.querySelectorAll('#presets button').forEach(b=>{
+  b.onclick = ()=>{
+    const p = PRESETS[b.dataset.p];
+    setSlider('delay', p.delay);
+    setSlider('jitter', p.jitter);
+    setSlider('loss', p.loss);
+    setSlider('kbps', p.kbps ? Math.round(p.kbps/1024) : 0);
+    S.dirty = true;
+    syncLabels();
+  };
+});
+
+['delay','jitter','loss','kbps'].forEach(id=>{
+  const el = $(id);
+  el.oninput = ()=>{ paint(el); S.dirty = true; syncLabels(); };
+});
+
+$('btnApply').onclick = ()=> act(
+  ()=> api('/api/strength', {serial:S.serial, ...readForm()}),
+  '网络强度已应用', true
+);
+
+$('btnResetStrength').onclick = ()=> act(
+  ()=> api('/api/strength/reset', {serial:S.serial}),
+  '已还原网络', true
+);
+
+$('btnResetAll').onclick = ()=> act(
+  ()=> api('/api/reset-all', {serial:S.serial}),
+  '已恢复全部设置'
+);
+
+$('btnRefresh').onclick = refresh;
+
+$('btnProbe').onclick = ()=> act(async ()=>{
+  const res = await api('/api/probe', {serial:S.serial});
+  if(res.ok && res.results){
+    const gw = res.results.find(r=>r.name==='gateway') || {};
+    const pb = res.results.find(r=>r.name==='public') || {};
+    const fmt = (r)=>{
+      if(!r.ok) return '<span style="color:var(--bad)">不可达</span>';
+      const rtt = r.rtt ? `${r.rtt.toFixed(1)}<small>ms</small>` : '—';
+      return rtt + (r.loss ? `<small style="color:var(--warn)"> 丢包${r.loss}%</small>` : '');
+    };
+    $('pGw').innerHTML = fmt(gw);
+    $('pPub').innerHTML = fmt(pb);
+  }
+  return res;
+}, '');
+
+$('segExternal').onclick = (e)=>{
+  const b = e.target.closest('button'); if(!b) return;
+  act(()=> api('/api/external', {serial:S.serial, blocked: b.dataset.v === 'block'}),
+      b.dataset.v === 'block' ? '已阻断外网（保留局域网）' : '已放行外网');
+};
+
+$('segWifi').onclick = (e)=>{
+  const b = e.target.closest('button'); if(!b) return;
+  act(()=> api('/api/radio', {serial:S.serial, wifi: b.dataset.v === '1'}), 'Wi-Fi 已切换');
+};
+$('segData').onclick = (e)=>{
+  const b = e.target.closest('button'); if(!b) return;
+  act(()=> api('/api/radio', {serial:S.serial, data: b.dataset.v === '1'}), '移动数据已切换');
+};
+$('segAir').onclick = (e)=>{
+  const b = e.target.closest('button'); if(!b) return;
+  act(()=> api('/api/radio', {serial:S.serial, airplane: b.dataset.v === '1'}), '飞行模式已切换');
+};
+
+$('deviceSel').onchange = (e)=>{ S.serial = e.target.value; S.dirty = false; refresh(); };
+
+['delay','jitter','loss','kbps'].forEach(id=>paint($(id)));
+syncLabels();
+refresh();
+setInterval(()=>{ if(!S.busy) refresh(); }, 3000);
+</script>
+</body>
+</html>
